@@ -41,30 +41,5 @@ flowchart LR
    - FastAPI endpoints: `POST /v1/loans/score`, `GET /v1/predictions`, `GET /v1/predictions/{id}`, `GET /v1/analytics/summary`, `GET /v1/analytics/benchmark`, `GET /health`.
    - React TypeScript UI (`frontend/`): Loan Approval Simulator with presets, SVG risk gauge + approval verdict banner, SHAP waterfall bars, filterable PostgreSQL Audit Log with `<dialog>` detail modal, and Model Benchmark view.
 
-## Quickstart
-
-### Option A: Run Locally (FastAPI + React)
-```powershell
-# 1. Run parallel PySpark ETL on data/raw/accepted_2007_to_2018Q4.csv
-.\.venv\Scripts\python.exe -m src.etl.run_pipeline
-
-# 2. Train & benchmark Logistic Regression vs XGBoost, track in MLflow, save SHAP bundle
-.\.venv\Scripts\python.exe -m src.ml.train
-
-# 3. Start FastAPI backend
-.\.venv\Scripts\python.exe -m uvicorn src.api.main:app --reload --port 8000
-
-# 4. Start React dashboard (in a second terminal)
-cd frontend
-npm run dev
-```
-Open `http://localhost:5173`.
-
-### Option B: Run Full Stack in Docker (PostgreSQL + MLflow + Airflow + FastAPI + React)
-```powershell
-docker-compose up --build -d
-```
-- **React Dashboard**: `http://localhost:3000`
-- **FastAPI Docs**: `http://localhost:8000/docs`
-- **Airflow UI**: `http://localhost:8080` (`admin` / `admin`)
-- **MLflow UI**: `http://localhost:5000`
+##Project deployed at:
+-https://automated-credit-risk-evaluation.vercel.app/
