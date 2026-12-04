@@ -1,0 +1,3 @@
+CREATE DATABASE airflow;
+CREATE DATABASE mlflow;
+CREATE DATABASE loan_decision_db;

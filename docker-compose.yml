@@ -1,0 +1,169 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: docker/airflow/Dockerfile
+  env_file:
+    - .env.example
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/airflow
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__WEBSERVER__SECRET_KEY: lendingclub-airflow-secret-key
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
+    PYTHONPATH: /opt/airflow/project
+    LOCAL_DATA_DIR: /opt/airflow/project/data
+    MODEL_ARTIFACTS_DIR: /opt/airflow/project/artifacts/models
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/loan_decision_db
+    API_BASE_URL: http://api:8000
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./src:/opt/airflow/project/src
+    - ./config:/opt/airflow/project/config
+    - ./artifacts:/opt/airflow/project/artifacts
+    - ./data:/opt/airflow/project/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+    mlflow:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: loan-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/mlflow/Dockerfile
+    container_name: loan-mlflow
+    command: >
+      mlflow server
+      --backend-store-uri postgresql+psycopg2://postgres:postgres@postgres:5432/mlflow
+      --serve-artifacts
+      --artifacts-destination /mlartifacts
+      --allowed-hosts "*"
+      --host 0.0.0.0
+      --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlartifacts:/mlartifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  pipeline-bootstrap:
+    <<: *airflow-common
+    container_name: loan-pipeline-bootstrap
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        if [ ! -f /opt/airflow/project/artifacts/models/model_bundle.joblib ]; then
+          python -m src.etl.run_pipeline &&
+          python -m src.ml.train
+        else
+          echo "Model bundle ready; skipping initial ETL/training bootstrap."
+        fi
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: loan-airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com \
+          --password admin || true
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: loan-airflow-webserver
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      pipeline-bootstrap:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: loan-airflow-scheduler
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      pipeline-bootstrap:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: loan-approval-api
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/loan_decision_db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_ARTIFACTS_DIR: artifacts/models
+      RISK_THRESHOLD_LOW: "0.28"
+      RISK_THRESHOLD_MEDIUM: "0.52"
+      RISK_THRESHOLD_HIGH: "0.70"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+      pipeline-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: loan-react-dashboard
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

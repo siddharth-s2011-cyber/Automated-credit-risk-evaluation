@@ -1,0 +1,13 @@
+# ETL & ML dependencies safe for Apache Airflow 2.10 (preserves Airflow's SQLAlchemy 1.4 constraint)
+pyspark>=3.5.3
+pandas>=2.1.0,<3.0.0
+numpy>=1.26.0
+pyarrow>=16.0.0
+scikit-learn>=1.5.0
+xgboost>=2.1.0
+shap>=0.46.0
+mlflow>=2.16.0
+matplotlib>=3.9.0
+joblib>=1.4.0
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.1
