@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: loanlens-approval-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/api/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://localhost:5173
+      - key: MODEL_ARTIFACTS_DIR
+        value: artifacts/models
+      - key: RISK_THRESHOLD_LOW
+        value: "0.28"
+      - key: RISK_THRESHOLD_MEDIUM
+        value: "0.52"
+      - key: RISK_THRESHOLD_HIGH
+        value: "0.70"

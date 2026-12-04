@@ -6,7 +6,11 @@ __pycache__/
 
 # Data, artifacts & databases
 data/
-artifacts/
+artifacts/*
+!artifacts/models/
+artifacts/models/*
+!artifacts/models/model_bundle.joblib
+!artifacts/models/benchmark_summary.json
 mlruns/
 mlartifacts/
 *.db

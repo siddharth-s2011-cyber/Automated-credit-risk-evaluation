@@ -13,9 +13,19 @@ class Base(DeclarativeBase):
     """Declarative base for ORM models."""
 
 
+def _normalize_database_url(url: str) -> str:
+    """Normalize postgres:// or postgresql:// URIs from cloud providers (Neon/Render) for SQLAlchemy psycopg2."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
 def _build_engine(database_url: str):
-    connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-    return create_engine(database_url, pool_pre_ping=True, connect_args=connect_args)
+    normalized = _normalize_database_url(database_url)
+    connect_args = {"check_same_thread": False} if normalized.startswith("sqlite") else {}
+    return create_engine(normalized, pool_pre_ping=True, connect_args=connect_args)
 
 
 _settings = get_settings()

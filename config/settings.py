@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     # FastAPI & Loan Approval Policy Thresholds (aligned with F1-optimal threshold ~0.51)
     api_title: str = "LendingClub Explainable Loan Approval API"
     api_version: str = "1.0.0"
+    allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
     risk_threshold_low: float = 0.28      # < 28% => APPROVED (LOW risk)
     risk_threshold_medium: float = 0.52   # 28%-52% => MANUAL_REVIEW (MEDIUM risk)
     risk_threshold_high: float = 0.70     # 52%-70% => REJECTED (HIGH), >= 70% => REJECTED (CRITICAL)
